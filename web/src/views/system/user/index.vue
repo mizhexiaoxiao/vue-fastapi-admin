@@ -36,17 +36,38 @@ const $table = ref(null)
 const queryItems = ref({})
 const vPermission = resolveDirective('permission')
 
-const {
-  modalVisible,
-  modalTitle,
-  modalAction,
-  modalLoading,
-  handleSave,
-  modalForm,
-  modalFormRef,
-  handleEdit,
-  handleDelete,
-  handleAdd,
+// 自定义handleEdit方法，处理城市字段
+const customHandleEdit = (row) => {
+  handleEdit(row)
+  // 处理城市字段，如果有值的话
+  if (row.city) {
+    // 假设城市存储的是类似"北京市/北京市"这样的格式
+    modalForm.value.city = row.city.split('/')
+  }
+}
+
+// 自定义handleSave方法，处理城市字段
+const customHandleSave = async (...callbacks) => {
+  // 处理城市字段
+  if (modalForm.value.city && Array.isArray(modalForm.value.city)) {
+    modalForm.value.city = modalForm.value.city.join('/')
+  }
+  
+  // 调用原始的handleSave方法
+  await handleSave(...callbacks)
+}
+
+const { 
+  modalVisible, 
+  modalTitle, 
+  modalAction, 
+  modalLoading, 
+  handleSave, 
+  modalForm, 
+  modalFormRef, 
+  handleEdit, 
+  handleDelete, 
+  handleAdd, 
 } = useCRUD({
   name: '用户',
   initForm: {},
@@ -58,12 +79,41 @@ const {
 
 const roleOption = ref([])
 const deptOption = ref([])
+const cityOption = ref([])
 
 onMounted(() => {
   $table.value?.handleSearch()
-  api.getRoleList({ page: 1, page_size: 9999 }).then((res) => (roleOption.value = res.data))
-  api.getDepts().then((res) => (deptOption.value = res.data))
+  getRoles()
+  getDepts()
+  getCities()
 })
+
+const getRoles = async () => {
+  try {
+    const res = await api.getRoleList({ page: 1, page_size: 9999 })
+    roleOption.value = res.data
+  } catch (error) {
+    console.error('获取角色列表失败', error)
+  }
+}
+
+const getDepts = async () => {
+  try {
+    const res = await api.getDepts()
+    deptOption.value = res.data
+  } catch (error) {
+    console.error('获取部门列表失败', error)
+  }
+}
+
+const getCities = async () => {
+  try {
+    const res = await api.getCities()
+    cityOption.value = res.data
+  } catch (error) {
+    console.error('获取城市列表失败', error)
+  }
+}
 
 const columns = [
   {
@@ -165,7 +215,7 @@ const columns = [
               type: 'primary',
               style: 'margin-right: 8px;',
               onClick: () => {
-                handleEdit(row)
+                customHandleEdit(row)
                 modalForm.value.dept_id = row.dept?.id
                 modalForm.value.role_ids = row.roles.map((e) => (e = e.id))
                 delete modalForm.value.dept
@@ -260,6 +310,10 @@ async function handleUpdateDisable(row) {
   })
   row.role_ids = role_ids
   row.dept_id = row.dept?.id
+  // 处理城市字段
+  if (row.city && typeof row.city === 'object') {
+    row.city = row.city.join('/')
+  }
   try {
     await api.updateUser(row)
     $message?.success(row.is_active ? '已取消禁用该用户' : '已禁用该用户')
@@ -413,7 +467,7 @@ const validateAddUser = {
           v-model:visible="modalVisible"
           :title="modalTitle"
           :loading="modalLoading"
-          @save="handleSave"
+          @save="customHandleSave"
         >
           <NForm
             ref="modalFormRef"
@@ -485,6 +539,15 @@ const validateAddUser = {
                 clearable
                 default-expand-all
               ></NTreeSelect>
+            </NFormItem>
+            <NFormItem label="城市" path="city">
+              <NCascader
+                v-model:value="modalForm.city"
+                :options="cityOption"
+                placeholder="请选择城市"
+                clearable
+                show-path
+              ></NCascader>
             </NFormItem>
           </NForm>
         </CrudModal>
