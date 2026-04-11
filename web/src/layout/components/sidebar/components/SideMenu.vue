@@ -45,7 +45,7 @@ function resolvePath(basePath, path) {
 }
 
 function getMenuItem(route, basePath = '') {
-  let menuItem = {
+  const menuItem = {
     label: (route.meta && route.meta.title) || route.name,
     key: route.name,
     path: resolvePath(basePath, route.path),
@@ -59,32 +59,11 @@ function getMenuItem(route, basePath = '') {
 
   if (!visibleChildren.length) return menuItem
 
-  if (visibleChildren.length === 1) {
-    // 单个子路由处理
-    const singleRoute = visibleChildren[0]
-    menuItem = {
-      ...menuItem,
-      label: singleRoute.meta?.title || singleRoute.name,
-      key: singleRoute.name,
-      path: resolvePath(menuItem.path, singleRoute.path),
-      icon: getIcon(singleRoute.meta),
-    }
-    const visibleItems = singleRoute.children
-      ? singleRoute.children.filter((item) => item.name && !item.isHidden)
-      : []
+  // 保留父级目录，不再在仅有一个子菜单时将其扁平化为子菜单
+  menuItem.children = visibleChildren
+    .map((item) => getMenuItem(item, menuItem.path))
+    .sort((a, b) => a.order - b.order)
 
-    if (visibleItems.length === 1) {
-      menuItem = getMenuItem(visibleItems[0], menuItem.path)
-    } else if (visibleItems.length > 1) {
-      menuItem.children = visibleItems
-        .map((item) => getMenuItem(item, menuItem.path))
-        .sort((a, b) => a.order - b.order)
-    }
-  } else {
-    menuItem.children = visibleChildren
-      .map((item) => getMenuItem(item, menuItem.path))
-      .sort((a, b) => a.order - b.order)
-  }
   return menuItem
 }
 
